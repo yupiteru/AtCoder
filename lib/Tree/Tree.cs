@@ -23,7 +23,7 @@ namespace Library
             N = (int)n;
             path = Enumerable.Repeat(0, N).Select(_ => new List<int>()).ToArray();
             pathWithCount = Enumerable.Repeat(0, N).Select(_ => new Dictionary<int, int>()).ToArray();
-            edges = new List<(int u, int v)>();
+            edges = new List<(int u, int v)>(N - 1);
         }
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void AddPath(long u, long v)

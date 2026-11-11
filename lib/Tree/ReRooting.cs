@@ -25,6 +25,7 @@ namespace Library
             LIB_Tree tree;
             Dictionary<int, T>[] dp;
             Func<T, T, T> f;
+            Func<T, T, T> f2;
             Func<long, T> g;
             Func<long, long, T, T> g2;
             Func<T, T, T> h;
@@ -34,6 +35,7 @@ namespace Library
                 this.tree = tree;
                 dp = Enumerable.Repeat(0, tree.N).Select(_ => new Dictionary<int, T>()).ToArray();
                 f = (x, y) => throw new NotImplementedException();
+                f2 = null;
                 g = v => throw new NotImplementedException();
                 g2 = (r, p, v) => v;
                 h = (v, t) => t;
@@ -48,6 +50,11 @@ namespace Library
             /// </summary>
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public CReRooting<T> MergeSubtrees(Func<T, T, T> mergeSubTrees) { f = mergeSubTrees; return this; }
+            /// <summary>
+            /// 部分木からと部分木の取り除く(all_subtrees, subtree)するメソッドを設定
+            /// </summary>
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            public CReRooting<T> UnmergeSubtrees(Func<T, T, T> unmergeSubTrees) { f2 = unmergeSubTrees; return this; }
             /// <summary>
             /// 頂点番号から値を取得するメソッドを設定
             /// </summary>
@@ -66,7 +73,9 @@ namespace Library
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public CReRooting<T> Build()
             {
-                var done = new bool[tree.N];
+                var swag = new LIB_SlidingWindowAggregation<T>(f);
+                var done = System.Buffers.ArrayPool<bool>.Shared.Rent(tree.N);
+                done.AsSpan().Clear();
                 Action<long, long, T> upd = (vtx, rt, val) =>
                 {
                     if (vtx == -1) return;
@@ -86,7 +95,6 @@ namespace Library
                     }
                     upd(item.parent, item.node, dp[item.node][(int)item.parent] = val);
                 }
-                var swag = new LIB_SlidingWindowAggregation<T>(f);
                 Action<int, int> process = (node, parent) =>
                 {
                     var val = g(node);
@@ -95,45 +103,69 @@ namespace Library
                         var x = tree.path[node][0];
                         if (x != parent) upd(x, node, dp[node][x] = val);
                     }
-                    else if (tree.path[node].Count == 2)
+                    else if (f2 is null)
                     {
-                        var x = tree.path[node][0]; var y = tree.path[node][1];
-                        if (x != parent) upd(x, node, dp[node][x] = h(val, g2(y, node, dp[y][node])));
-                        if (y != parent) upd(y, node, dp[node][y] = h(val, g2(x, node, dp[x][node])));
-                    }
-                    else if (tree.path[node].Count == 3)
-                    {
-                        var x = tree.path[node][0]; var y = tree.path[node][1]; var z = tree.path[node][2];
-                        if (x != parent) upd(x, node, dp[node][x] = h(val, f(g2(y, node, dp[y][node]), g2(z, node, dp[z][node]))));
-                        if (y != parent) upd(y, node, dp[node][y] = h(val, f(g2(x, node, dp[x][node]), g2(z, node, dp[z][node]))));
-                        if (z != parent) upd(z, node, dp[node][z] = h(val, f(g2(x, node, dp[x][node]), g2(y, node, dp[y][node]))));
-                    }
-                    else if (tree.path[node].Count == 4)
-                    {
-                        var x = tree.path[node][0]; var y = tree.path[node][1]; var z = tree.path[node][2]; var w = tree.path[node][3];
-                        var xy = f(g2(x, node, dp[x][node]), g2(y, node, dp[y][node]));
-                        var zw = f(g2(z, node, dp[z][node]), g2(w, node, dp[w][node]));
-                        if (x != parent) upd(x, node, dp[node][x] = h(val, f(g2(y, node, dp[y][node]), zw)));
-                        if (y != parent) upd(y, node, dp[node][y] = h(val, f(g2(x, node, dp[x][node]), zw)));
-                        if (z != parent) upd(z, node, dp[node][z] = h(val, f(xy, g2(w, node, dp[w][node]))));
-                        if (w != parent) upd(w, node, dp[node][w] = h(val, f(xy, g2(z, node, dp[z][node]))));
+                        if (tree.path[node].Count == 2)
+                        {
+                            var x = tree.path[node][0]; var y = tree.path[node][1];
+                            if (x != parent) upd(x, node, dp[node][x] = h(val, g2(y, node, dp[y][node])));
+                            if (y != parent) upd(y, node, dp[node][y] = h(val, g2(x, node, dp[x][node])));
+                        }
+                        else if (tree.path[node].Count == 3)
+                        {
+                            var x = tree.path[node][0]; var y = tree.path[node][1]; var z = tree.path[node][2];
+                            if (x != parent) upd(x, node, dp[node][x] = h(val, f(g2(y, node, dp[y][node]), g2(z, node, dp[z][node]))));
+                            if (y != parent) upd(y, node, dp[node][y] = h(val, f(g2(x, node, dp[x][node]), g2(z, node, dp[z][node]))));
+                            if (z != parent) upd(z, node, dp[node][z] = h(val, f(g2(x, node, dp[x][node]), g2(y, node, dp[y][node]))));
+                        }
+                        else if (tree.path[node].Count == 4)
+                        {
+                            var x = tree.path[node][0]; var y = tree.path[node][1]; var z = tree.path[node][2]; var w = tree.path[node][3];
+                            var xy = f(g2(x, node, dp[x][node]), g2(y, node, dp[y][node]));
+                            var zw = f(g2(z, node, dp[z][node]), g2(w, node, dp[w][node]));
+                            if (x != parent) upd(x, node, dp[node][x] = h(val, f(g2(y, node, dp[y][node]), zw)));
+                            if (y != parent) upd(y, node, dp[node][y] = h(val, f(g2(x, node, dp[x][node]), zw)));
+                            if (z != parent) upd(z, node, dp[node][z] = h(val, f(xy, g2(w, node, dp[w][node]))));
+                            if (w != parent) upd(w, node, dp[node][w] = h(val, f(xy, g2(z, node, dp[z][node]))));
+                        }
+                        else
+                        {
+                            swag.Clear();
+                            var treeCnt = tree.path[node].Count;
+                            var pre = System.Buffers.ArrayPool<T>.Shared.Rent(treeCnt);
+                            pre.AsSpan().Clear();
+                            for (var i = 0; i < treeCnt; ++i) swag.PushBack(pre[i] = g2(tree.path[node][i], node, dp[tree.path[node][i]][node]));
+                            for (var i = 0; i < treeCnt; ++i)
+                            {
+                                var item2 = tree.path[node][i];
+                                swag.PopFront();
+                                if (item2 != parent) upd(item2, node, dp[node][item2] = h(val, swag.Aggregate()));
+                                swag.PushBack(pre[i]);
+                            }
+                            System.Buffers.ArrayPool<T>.Shared.Return(pre);
+                        }
                     }
                     else
                     {
-                        swag.Clear();
-                        var pre = new T[tree.path[node].Count];
-                        for (var i = 0; i < pre.Length; ++i) swag.PushBack(pre[i] = g2(tree.path[node][i], node, dp[tree.path[node][i]][node]));
-                        for (var i = 0; i < pre.Length; ++i)
+                        var treeCnt = tree.path[node].Count;
+                        var pre = System.Buffers.ArrayPool<T>.Shared.Rent(treeCnt);
+                        pre.AsSpan().Clear();
+                        var all = pre[0] = g2(tree.path[node][0], node, dp[tree.path[node][0]][node]);
+                        for (var i = 1; i < treeCnt; ++i)
+                        {
+                            all = f(all, pre[i] = g2(tree.path[node][i], node, dp[tree.path[node][i]][node]));
+                        }
+                        for (var i = 0; i < treeCnt; ++i)
                         {
                             var item2 = tree.path[node][i];
-                            swag.PopFront();
-                            if (item2 != parent) upd(item2, node, dp[node][item2] = h(val, swag.Aggregate()));
-                            swag.PushBack(pre[i]);
+                            if (item2 != parent) upd(item2, node, dp[node][item2] = h(val, f2(all, pre[i])));
                         }
+                        System.Buffers.ArrayPool<T>.Shared.Return(pre);
                     }
                 };
                 foreach (var item in tree.BFSFromRoot(0)) process((int)item.node, (int)item.parent);
                 for (var i = 1; i < tree.N; i++) dp[i][-1] = done[i] ? h(g(i), dp[i][-1]) : g(i);
+                System.Buffers.ArrayPool<bool>.Shared.Return(done);
                 return this;
             }
         }

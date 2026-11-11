@@ -44,6 +44,7 @@ namespace Library
         Node root;
         bool isNeedFix;
         Node lmax;
+        (Key Key, ValueT Value) removed;
         List<Node> pool = new List<Node>();
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public LIB_RedBlackTree(ValueT ti, ValueE ei, Func<ValueT, ValueT, ValueT> f, Func<ValueT, ValueE, int, ValueT> g, Func<ValueE, ValueE, ValueE> h, Comparison<Key> c, bool ope = true)
@@ -187,10 +188,11 @@ namespace Library
             return n;
         }
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public void RemoveAt(long index)
+        public (Key Key, ValueT Value) RemoveAt(long index)
         {
             root = RemoveAt(root, index);
             if (root != null) root.isBlack = true;
+            return removed;
         }
         Node RemoveAt(Node n, long index)
         {
@@ -209,6 +211,8 @@ namespace Library
                 n.needRecalc = true;
                 return BalanceR(n);
             }
+            removed.Key = n.key;
+            removed.Value = n.val;
             if (n.left == null)
             {
                 isNeedFix = n.isBlack;
@@ -221,10 +225,11 @@ namespace Library
             return BalanceL(n);
         }
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public void Remove(Key key)
+        public (Key Key, ValueT Value) Remove(Key key)
         {
             root = Remove(root, key);
             if (root != null) root.isBlack = true;
+            return removed;
         }
         Node Remove(Node n, Key key)
         {
@@ -243,6 +248,8 @@ namespace Library
                 n.needRecalc = true;
                 return BalanceR(n);
             }
+            removed.Key = n.key;
+            removed.Value = n.val;
             if (n.left == null)
             {
                 isNeedFix = n.isBlack;
@@ -340,7 +347,7 @@ namespace Library
             }
             return n;
         }
-        public KeyValuePair<Key, ValueT> this[long i]
+        public (Key Key, ValueT Value) this[long i]
         {
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             get { return At(root, i); }
@@ -372,21 +379,21 @@ namespace Library
             n.needRecalc = true;
             n.val = v;
         }
-        KeyValuePair<Key, ValueT> At(Node n, long i)
+        (Key Key, ValueT Value) At(Node n, long i)
         {
             while (true)
             {
                 if (ope) Eval(n);
                 if (n.left == null)
                 {
-                    if (i == 0) return new KeyValuePair<Key, ValueT>(n.key, n.val);
+                    if (i == 0) return (n.key, n.val);
                     else
                     {
                         n = n.right;
                         --i;
                     }
                 }
-                else if (n.left.cnt == i) return new KeyValuePair<Key, ValueT>(n.key, n.val);
+                else if (n.left.cnt == i) return (n.key, n.val);
                 else if (n.left.cnt > i) n = n.left;
                 else
                 {
@@ -434,7 +441,7 @@ namespace Library
             }
         }
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public KeyValuePair<Key, ValueT> Min()
+        public (Key Key, ValueT Value) Min()
         {
             Node n = root.left, p = root;
             while (n != null)
@@ -443,10 +450,10 @@ namespace Library
                 if (ope) Eval(p);
                 n = n.left;
             }
-            return new KeyValuePair<Key, ValueT>(p.key, p.val);
+            return (p.key, p.val);
         }
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public KeyValuePair<Key, ValueT> Max()
+        public (Key Key, ValueT Value) Max()
         {
             Node n = root.right, p = root;
             while (n != null)
@@ -455,7 +462,7 @@ namespace Library
                 if (ope) Eval(p);
                 n = n.right;
             }
-            return new KeyValuePair<Key, ValueT>(p.key, p.val);
+            return (p.key, p.val);
         }
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void Update(long l, long r, ValueE val) => Update(root, l, r, val);
@@ -527,9 +534,9 @@ namespace Library
         public bool Any() => root != null;
         public long Count => Cnt(root);
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public KeyValuePair<Key, ValueT>[] List()
+        public (Key Key, ValueT Value)[] List()
         {
-            var ret = new List<KeyValuePair<Key, ValueT>>();
+            var ret = new List<(Key Key, ValueT Value)>();
             var stack = new LIB_Deque<Node>();
             var node = root;
             while (true)
@@ -542,7 +549,7 @@ namespace Library
                 else
                 {
                     if (stack.Count == 0) break;
-                    ret.Add(new KeyValuePair<Key, ValueT>(stack.Back.key, stack.Back.val));
+                    ret.Add((stack.Back.key, stack.Back.val));
                     node = stack.PopBack().right;
                 }
             }
@@ -559,10 +566,10 @@ namespace Library
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void Add(Key key, Value val) => tree.Add(key, val);
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public void Remove(Key key) => tree.Remove(key);
+        public (Key Key, Value Value) Remove(Key key) => tree.Remove(key);
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public void RemoveAt(long index) => tree.RemoveAt(index);
-        public KeyValuePair<Key, Value> this[long i]
+        public (Key Key, Value Value) RemoveAt(long index) => tree.RemoveAt(index);
+        public (Key Key, Value Value) this[long i]
         {
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             get { return tree[i]; }
@@ -574,14 +581,14 @@ namespace Library
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public long LowerBound(Key key) => tree.LowerBound(key);
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public KeyValuePair<Key, Value> Min() => tree.Min();
+        public (Key Key, Value Value) Min() => tree.Min();
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public KeyValuePair<Key, Value> Max() => tree.Max();
+        public (Key Key, Value Value) Max() => tree.Max();
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public bool Any() => tree.Any();
         public long Count => tree.Count;
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public KeyValuePair<Key, Value>[] List() => tree.List();
+        public (Key Key, Value Value)[] List() => tree.List();
     }
     class LIB_RedBlackTree<T>
     {
@@ -593,9 +600,9 @@ namespace Library
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void Add(T val) => tree.Add(val, 0);
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public void Remove(T val) => tree.Remove(val);
+        public T Remove(T val) => tree.Remove(val).Key;
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public void RemoveAt(long index) => tree.RemoveAt(index);
+        public T RemoveAt(long index) => tree.RemoveAt(index).Key;
         public T this[long i]
         {
             [MethodImpl(MethodImplOptions.AggressiveInlining)]

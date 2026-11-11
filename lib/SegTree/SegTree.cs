@@ -44,7 +44,7 @@ namespace Library
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public T Query(long l, long r)
         {
-            if (l == r) return ti;
+            if (l >= r) return ti;
             var vl = ti;
             var vr = ti;
             ref T datref = ref dat[0];

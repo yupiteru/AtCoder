@@ -14,7 +14,7 @@ namespace Library
     ////start
     class LIB_ConvexHullTrickRangeQuery
     {
-        const long INF = 1000000000000000000;
+        public const long INF = 1000000000000000000;
         struct Line : IEquatable<Line>
         {
             public long a;
@@ -62,14 +62,9 @@ namespace Library
             public Line line;
             public long lazy;
             public long min;
+            public long minLeft;
         }
-        static Node[] nodeList = new Node[10000000];
-        static int nodeCount = 0;
-        static LIB_ConvexHullTrickRangeQuery()
-        {
-            nodeList[0].min = INF;
-            nodeList[0].line = INF_LINE;
-        }
+        List<Node> nodeList = new List<Node>();
         int root;
         long xl;
         long xr;
@@ -78,52 +73,114 @@ namespace Library
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         void PushLine(int nodeIdx, long l, long r)
         {
-            ref var node = ref nodeList[nodeIdx];
+            var node = nodeList[nodeIdx];
             if (node.line == INF_LINE) return;
             var m = (l + r) / 2;
             node.left = AddLine(node.left, node.line, l, m);
             node.right = AddLine(node.right, node.line, m, r);
             node.line = INF_LINE;
+            nodeList[nodeIdx] = node;
         }
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         void AddLazy(int nodeIdx, long c)
         {
             if (nodeIdx == 0) return;
-            ref var node = ref nodeList[nodeIdx];
+            var node = nodeList[nodeIdx];
             node.line.Add(c);
             node.lazy = Min(node.lazy + c, INF);
             node.min = Min(node.min + c, INF);
+            nodeList[nodeIdx] = node;
         }
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         void PushLazy(int nodeIdx, long l, long r)
         {
-            ref var node = ref nodeList[nodeIdx];
+            var node = nodeList[nodeIdx];
             if (node.lazy == 0) return;
             AddLazy(node.left, node.lazy);
             AddLazy(node.right, node.lazy);
             node.lazy = 0;
+            nodeList[nodeIdx] = node;
         }
         int AddLine(int nodeIdx, Line line, long l, long r)
         {
             if (r <= l) return 0;
             if (nodeIdx == 0)
             {
-                nodeIdx = ++nodeCount;
-                ref var node = ref nodeList[nodeIdx];
+                var node = new Node();
                 node.line = line;
-                node.min = Min(line.f(l), line.f(r - 1));
+                var lv = line.f(l);
+                var rv = line.f(r - 1);
+                if (rv < lv)
+                {
+                    node.min = rv;
+                    node.minLeft = r - 1;
+                }
+                else
+                {
+                    node.min = lv;
+                    node.minLeft = l;
+                }
+                nodeIdx = nodeList.Count;
+                nodeList.Add(node);
             }
             else
             {
                 var m = (l + r) / 2;
                 PushLazy(nodeIdx, l, r);
-                ref var node = ref nodeList[nodeIdx];
+                var node = nodeList[nodeIdx];
                 var left = Compare(line, node.line, l);
                 var mid = Compare(line, node.line, m);
                 var right = Compare(line, node.line, r);
                 if (mid)
                 {
-                    node.min = Min(Min(line.f(l), line.f(r - 1)), Min(nodeList[node.right].min, nodeList[node.left].min));
+                    {
+                        var tmpv = line.f(l);
+                        if (tmpv < node.min)
+                        {
+                            node.min = tmpv;
+                            node.minLeft = l;
+                        }
+                        else if (tmpv == node.min)
+                        {
+                            node.minLeft = Min(node.minLeft, l);
+                        }
+                    }
+                    {
+                        var tmpv = line.f(r - 1);
+                        if (tmpv < node.min)
+                        {
+                            node.min = tmpv;
+                            node.minLeft = r - 1;
+                        }
+                        else if (tmpv == node.min)
+                        {
+                            node.minLeft = Min(node.minLeft, r - 1);
+                        }
+                    }
+                    {
+                        var tmpv = nodeList[node.right].min;
+                        if (tmpv < node.min)
+                        {
+                            node.min = tmpv;
+                            node.minLeft = nodeList[node.right].minLeft;
+                        }
+                        else if (tmpv == node.min)
+                        {
+                            node.minLeft = Min(node.minLeft, nodeList[node.right].minLeft);
+                        }
+                    }
+                    {
+                        var tmpv = nodeList[node.left].min;
+                        if (tmpv < node.min)
+                        {
+                            node.min = tmpv;
+                            node.minLeft = nodeList[node.left].minLeft;
+                        }
+                        else if (tmpv == node.min)
+                        {
+                            node.minLeft = Min(node.minLeft, nodeList[node.left].minLeft);
+                        }
+                    }
                     var t = node.line; node.line = line; line = t;
                 }
                 if (r - l > 1 && left != right)
@@ -131,14 +188,31 @@ namespace Library
                     if (left != mid)
                     {
                         node.left = AddLine(node.left, line, l, m);
-                        node.min = Min(node.min, nodeList[node.left].min);
+                        if (nodeList[node.left].min < node.min)
+                        {
+                            node.min = nodeList[node.left].min;
+                            node.minLeft = nodeList[node.left].minLeft;
+                        }
+                        else if (nodeList[node.left].min == node.min)
+                        {
+                            node.minLeft = Min(node.minLeft, nodeList[node.left].minLeft);
+                        }
                     }
                     else
                     {
                         node.right = AddLine(node.right, line, m, r);
-                        node.min = Min(node.min, nodeList[node.right].min);
+                        if (nodeList[node.right].min < node.min)
+                        {
+                            node.min = nodeList[node.right].min;
+                            node.minLeft = nodeList[node.right].minLeft;
+                        }
+                        else if (nodeList[node.right].min == node.min)
+                        {
+                            node.minLeft = Min(node.minLeft, nodeList[node.right].minLeft);
+                        }
                     }
                 }
+                nodeList[nodeIdx] = node;
             }
             return nodeIdx;
         }
@@ -157,14 +231,67 @@ namespace Library
             PushLine(nodeIdx, l, r);
             if (nodeIdx == 0)
             {
-                nodeIdx = ++nodeCount;
-                nodeList[nodeIdx].line = INF_LINE;
+                var tmp = new Node();
+                nodeIdx = nodeList.Count;
+                tmp.line = INF_LINE;
+                tmp.min = INF;
+                tmp.minLeft = l;
+                nodeList.Add(tmp);
             }
-            ref var node = ref nodeList[nodeIdx];
+            var node = nodeList[nodeIdx];
             var m = (l + r) / 2;
             node.left = AddValue(a, b, node.left, c, l, m);
             node.right = AddValue(a, b, node.right, c, m, r);
-            node.min = Min(Min(node.line.f(l), node.line.f(r - 1)), Min(nodeList[node.right].min, nodeList[node.left].min));
+
+            {
+                var tmpv = node.line.f(l);
+                if (tmpv < node.min)
+                {
+                    node.min = tmpv;
+                    node.minLeft = l;
+                }
+                else if (tmpv == node.min)
+                {
+                    node.minLeft = Min(node.minLeft, l);
+                }
+            }
+            {
+                var tmpv = node.line.f(r - 1);
+                if (tmpv < node.min)
+                {
+                    node.min = tmpv;
+                    node.minLeft = r - 1;
+                }
+                else if (tmpv == node.min)
+                {
+                    node.minLeft = Min(node.minLeft, r - 1);
+                }
+            }
+            {
+                var tmpv = nodeList[node.right].min;
+                if (tmpv < node.min)
+                {
+                    node.min = tmpv;
+                    node.minLeft = nodeList[node.right].minLeft;
+                }
+                else if (tmpv == node.min)
+                {
+                    node.minLeft = Min(node.minLeft, nodeList[node.right].minLeft);
+                }
+            }
+            {
+                var tmpv = nodeList[node.left].min;
+                if (tmpv < node.min)
+                {
+                    node.min = tmpv;
+                    node.minLeft = nodeList[node.left].minLeft;
+                }
+                else if (tmpv == node.min)
+                {
+                    node.minLeft = Min(node.minLeft, nodeList[node.left].minLeft);
+                }
+            }
+            nodeList[nodeIdx] = node;
             return nodeIdx;
         }
         int AddSegmentLine(long a, long b, int nodeIdx, Line line, long l, long r)
@@ -174,29 +301,137 @@ namespace Library
             PushLazy(nodeIdx, l, r);
             if (nodeIdx == 0)
             {
-                nodeIdx = ++nodeCount;
-                nodeList[nodeIdx].line = INF_LINE;
+                nodeIdx = nodeList.Count;
+                var tmp = new Node();
+                tmp.line = INF_LINE;
+                tmp.min = INF;
+                tmp.minLeft = l;
+                nodeList.Add(tmp);
             }
-            ref var node = ref nodeList[nodeIdx];
+            var node = nodeList[nodeIdx];
             var m = (l + r) / 2;
             node.left = AddSegmentLine(a, b, node.left, line, l, m);
             node.right = AddSegmentLine(a, b, node.right, line, m, r);
-            node.min = Min(Min(node.line.f(l), node.line.f(r - 1)), Min(nodeList[node.right].min, nodeList[node.left].min));
+
+            {
+                var tmpv = node.line.f(l);
+                if (tmpv < node.min)
+                {
+                    node.min = tmpv;
+                    node.minLeft = l;
+                }
+                else if (tmpv == node.min)
+                {
+                    node.minLeft = Min(node.minLeft, l);
+                }
+            }
+            {
+                var tmpv = node.line.f(r - 1);
+                if (tmpv < node.min)
+                {
+                    node.min = tmpv;
+                    node.minLeft = r - 1;
+                }
+                else if (tmpv == node.min)
+                {
+                    node.minLeft = Min(node.minLeft, r - 1);
+                }
+            }
+            {
+                var tmpv = nodeList[node.right].min;
+                if (tmpv < node.min)
+                {
+                    node.min = tmpv;
+                    node.minLeft = nodeList[node.right].minLeft;
+                }
+                else if (tmpv == node.min)
+                {
+                    node.minLeft = Min(node.minLeft, nodeList[node.right].minLeft);
+                }
+            }
+            {
+                var tmpv = nodeList[node.left].min;
+                if (tmpv < node.min)
+                {
+                    node.min = tmpv;
+                    node.minLeft = nodeList[node.left].minLeft;
+                }
+                else if (tmpv == node.min)
+                {
+                    node.minLeft = Min(node.minLeft, nodeList[node.left].minLeft);
+                }
+            }
+            nodeList[nodeIdx] = node;
             return nodeIdx;
         }
-        long QueryMin(long a, long b, int nodeIdx, long l, long r)
+        (long val, long leftIdx) QueryMin(long a, long b, int nodeIdx, long l, long r)
         {
-            if (nodeIdx == 0) return INF;
-            if (r <= a || b <= l) return INF;
-            if (a <= l && r <= b) return nodeList[nodeIdx].min;
+            if (nodeIdx == 0) return (INF, -1);
+            if (r <= a || b <= l) return (INF, -1);
+            if (a <= l && r <= b) return (nodeList[nodeIdx].min, nodeList[nodeIdx].minLeft);
             PushLazy(nodeIdx, l, r);
             var m = (l + r) / 2;
-            ref var node = ref nodeList[nodeIdx];
-            return Min(Min(node.line.f(Max(a, l)), node.line.f(Min(b, r) - 1)), Min(QueryMin(a, b, node.left, l, m), QueryMin(a, b, node.right, m, r)));
+            var node = nodeList[nodeIdx];
+            var minVal = INF;
+            var minPos = xr;
+            {
+                var tmpv = node.line.f(Max(a, l));
+                if (tmpv < minVal)
+                {
+                    minVal = tmpv;
+                    minPos = Max(a, l);
+                }
+                else if (tmpv == minVal)
+                {
+                    minPos = Min(minPos, Max(a, l));
+                }
+            }
+            {
+                var tmpv = node.line.f(Min(b, r) - 1);
+                if (tmpv < minVal)
+                {
+                    minVal = tmpv;
+                    minPos = Min(b, r) - 1;
+                }
+                else if (tmpv == minVal)
+                {
+                    minPos = Min(minPos, Min(b, r) - 1);
+                }
+            }
+            {
+                var tmpQuery = QueryMin(a, b, node.left, l, m);
+                if (tmpQuery.val < minVal)
+                {
+                    minVal = tmpQuery.val;
+                    minPos = tmpQuery.leftIdx;
+                }
+                else if (tmpQuery.val == minVal)
+                {
+                    minPos = Min(minPos, tmpQuery.leftIdx);
+                }
+            }
+            {
+                var tmpQuery = QueryMin(a, b, node.right, m, r);
+                if (tmpQuery.val < minVal)
+                {
+                    minVal = tmpQuery.val;
+                    minPos = tmpQuery.leftIdx;
+                }
+                else if (tmpQuery.val == minVal)
+                {
+                    minPos = Min(minPos, tmpQuery.leftIdx);
+                }
+            }
+            return (minVal, minPos);
         }
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public LIB_ConvexHullTrickRangeQuery(long leftLimit, long rightLimit)
         {
+            var tmp = new Node();
+            tmp.min = INF;
+            tmp.minLeft = leftLimit;
+            tmp.line = INF_LINE;
+            nodeList.Add(tmp);
             xl = leftLimit;
             xr = rightLimit;
         }
@@ -233,7 +468,7 @@ namespace Library
             root = AddValue(left, right, root, INF, xl, xr);
         }
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public long QueryMin(long l, long r)
+        public (long val, long leftIdx) QueryMin(long l, long r)
         {
             return QueryMin(l, r, root, xl, xr);
         }

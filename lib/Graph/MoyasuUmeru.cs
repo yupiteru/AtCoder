@@ -113,23 +113,42 @@ namespace Library
         }
         public long Calc()
         {
-            var totalVtxCount = path.Keys.Concat(path.SelectMany(e => e.Value.Keys)).Distinct().Count();
-            var flow = new LIB_Flow<long>(totalVtxCount);
-            var additionalBase = totalVtxCount - additionalVertexCount - 1;
-            var flowStart = additionalBase + -start;
-            var flowGoal = additionalBase + -goal;
+            var vtxList = path.Keys
+                .Concat(path.SelectMany(e => e.Value.Keys))
+                .Where(v => v != start && v != goal)
+                .Distinct()
+                .ToArray();
+
+            var gyaku = vtxList
+                .Select((e, i) => new { e, i })
+                .ToDictionary(e => e.e, e => e.i);
+
+            var flow = new LIB_Flow<long>(vtxList.Length + 2);
+
+            var flowStart = vtxList.Length;
+            var flowGoal = vtxList.Length + 1;
+
+            int Id(long v)
+            {
+                if (v == start) return flowStart;
+                if (v == goal) return flowGoal;
+                return gyaku[v];
+            }
+
             foreach (var item in path)
             {
-                var from = item.Key;
-                if (from < 0) from = additionalBase + -from;
                 foreach (var item2 in item.Value)
                 {
-                    var to = item2.Key;
-                    if (to < 0) to = additionalBase + -to;
-                    flow.AddEdge(from, to, 0, item2.Value);
+                    flow.AddEdge(
+                        Id(item.Key),
+                        Id(item2.Key),
+                        0,
+                        item2.Value
+                    );
                 }
             }
-            return shift - (long)flow.Solve(flowStart, flowGoal).flow;
+
+            return shift - flow.Solve(flowStart, flowGoal).flow;
         }
     }
     ////end

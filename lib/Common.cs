@@ -66,10 +66,14 @@ namespace Library
             }
         }
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        static public (int[] result, List<T> dp) LIS<T>(IEnumerable<T> array, bool strict) where T : IComparable<T>
+        static public (int[] result, List<T> dp, int[] indexList) LIS<T>(IEnumerable<T> array, bool strict) where T : IComparable<T>
         {
             var l = new List<T>();
             var ret = new List<int>();
+            var beforeIndex = new int[array.Count()];
+            beforeIndex.Fill(-1);
+            var idx = 0;
+            var cheapestIndex = new List<int>();
             foreach (var e in array)
             {
                 var left = -1;
@@ -80,11 +84,32 @@ namespace Library
                     if (l[mid].CompareTo(e) < 0 || !strict && l[mid].CompareTo(e) == 0) left = mid;
                     else right = mid;
                 }
-                if (right == l.Count) l.Add(e);
-                else l[right] = e;
+                if (right == l.Count)
+                {
+                    l.Add(e);
+                    beforeIndex[idx] = cheapestIndex.Count == 0 ? -1 : cheapestIndex.Last();
+                    cheapestIndex.Add(idx);
+                }
+                else
+                {
+                    l[right] = e;
+                    beforeIndex[idx] = right == 0 ? -1 : cheapestIndex[right - 1];
+                    cheapestIndex[right] = idx;
+                }
                 ret.Add(l.Count);
+                ++idx;
             }
-            return (ret.ToArray(), l);
+            var retIdx = new List<int>();
+            {
+                var now = cheapestIndex.Last();
+                while (now != -1)
+                {
+                    retIdx.Add(now);
+                    now = beforeIndex[now];
+                }
+                retIdx.Reverse();
+            }
+            return (ret.ToArray(), l, retIdx.ToArray());
         }
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         static public (long k, T val) SanbunTansaku<T>(long left, long right, Func<long, T> fun) where T : IComparable<T>
