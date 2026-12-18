@@ -2,8 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using Library;
 
-namespace Library
+namespace LibraryWithAI
 {
     ////start
     class LIB_GF
