@@ -148,8 +148,10 @@ $RECYCLE.BIN/
 .DS_Store
 
 .vs
+*.exe
 
 AHC_tools
 submit.txt
 test.txt
 AtCoder.sln
+tests
